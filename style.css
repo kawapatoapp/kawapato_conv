@@ -306,3 +306,39 @@ body {
   font-size: 0.78rem;
   color: var(--text-sub);
 }
+
+.dxf-list {
+  list-style: none;
+  font-size: 0.84rem;
+}
+
+.dxf-item {
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f2f1;
+}
+
+.dxf-item:last-child {
+  border-bottom: none;
+}
+
+.dxf-head {
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.dxf-error .dxf-head {
+  color: #b71c1c;
+}
+
+.dxf-note {
+  color: var(--text-sub);
+  padding-left: 1em;
+}
+
+.dxf-note.warning {
+  color: var(--accent-yellow-text);
+}
+
+.dxf-note.error {
+  color: #b71c1c;
+}

@@ -17,7 +17,7 @@
       <img src="images/icon-192.png" alt="kawapato-conv" class="header-icon">
       <div class="header-title-group">
         <h1>kawapato-conv</h1>
-        <span id="app-version" class="version-text">β0.3 (12/1)</span>
+        <span id="app-version" class="version-text">β0.6 (12/5)</span>
       </div>
     </div>
     <div id="status-badge" class="status-badge ready">待機中</div>
@@ -27,9 +27,10 @@
     <section class="card upload-card">
       <div id="drop-zone" class="drop-zone">
         <div class="drop-icon">📂</div>
-        <p class="drop-title">ここに <strong>.kmz</strong> または <strong>.kml</strong> をドロップ</p>
-        <p class="drop-sub">またはタップしてファイルを選択</p>
-        <input type="file" id="file-input" accept=".kmz,.kml" hidden>
+        <p class="drop-title">ここに <strong>.kmz</strong> と図面の <strong>.dxf</strong> をまとめてドロップ</p>
+        <p class="drop-sub">またはタップしてファイルを選択（複数可。DXFを入れた .zip も可）</p>
+        <p class="drop-sub">DXFのファイル名は a_s（A夏）、b_w（B冬）のように付けてください</p>
+        <input type="file" id="file-input" accept=".kmz,.kml,.dxf,.zip" multiple hidden>
       </div>
       <div id="status-bar" class="status-bar hidden"></div>
     </section>
@@ -38,13 +39,20 @@
       <div class="card zip-card">
         <h2>📦 まとめて保存（PC・かわぱと更新用）</h2>
         <p class="card-desc"><code>kawapato_courses</code> フォルダ1つに、コース図形（GeoJSON）と地点データ（GPX）をまとめたZIPです。（※<code>notes.gpx</code> は含まれません）</p>
+        <p id="zip-note" class="card-desc hidden">※ KMZを読み込んでいないため、橋・樋門と事務所のGPXは入りません。</p>
         <button id="btn-download-zip" class="btn btn-primary">
           kawapato_data.zip を一括ダウンロード
         </button>
       </div>
 
-      <div class="card">
-        <h2>📋 変換結果と報告書</h2>
+      <div id="dxf-card" class="card hidden">
+        <h2>📐 図面（DXF）の読み込み結果</h2>
+        <p class="card-desc">図面があるコースは、KMZの線の代わりに図面の線を使います。図面がエラーのときは、KMZの線を使います。</p>
+        <ul id="dxf-list" class="dxf-list"></ul>
+      </div>
+
+      <div id="report-card" class="card">
+        <h2>📋 変換結果と報告書（KMZ）</h2>
         <p class="card-desc">線のつなぎ直しと確認事項の集計です。報告書（Excel）には、要確認の一覧と公式の距離との比較が入っています。</p>
         <ul id="summary-list" class="unknown-list"></ul>
         <button id="btn-download-report" class="btn btn-primary" style="margin-top:12px">
@@ -78,6 +86,8 @@
 
   <script src="config.js"></script>
   <script src="analyze.js"></script>
+  <script src="dxf.js"></script>
+  <script src="dxfcourse.js"></script>
   <script src="report.js"></script>
   <script src="app.js"></script>
 </body>

@@ -1,6 +1,6 @@
 const APP_INFO = {
   name: "kawapato-conv",
-  version: "β0.5 (12/3)"
+  version: "β0.6 (12/5)"
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -22,9 +22,14 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnDownloadZip = document.getElementById("btn-download-zip");
   const btnDownloadReport = document.getElementById("btn-download-report");
   const summaryList = document.getElementById("summary-list");
+  const reportCard = document.getElementById("report-card");
+  const dxfCard = document.getElementById("dxf-card");
+  const dxfList = document.getElementById("dxf-list");
+  const zipNote = document.getElementById("zip-note");
 
   let generatedFiles = []; // { path, filename, content, type, meta, category }
-  let lastAnalysis = null; // { sourceName, results, issues }
+  let lastAnalysis = null; // { sourceName, results, issues }（KMZの解析。報告書に使う）
+  let busy = false;
 
   // 画面全体でのブラウザ標準ドロップ（ダウンロード）動作を防止
   window.addEventListener("dragover", (e) => {
@@ -57,51 +62,119 @@ document.addEventListener("DOMContentLoaded", () => {
     e.stopPropagation();
     dropZone.classList.remove("dragover");
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFile(e.dataTransfer.files[0]);
+      handleFiles(e.dataTransfer.files);
     }
   });
 
   fileInput.addEventListener("change", (e) => {
     if (e.target.files && e.target.files.length > 0) {
-      handleFile(e.target.files[0]);
+      handleFiles(e.target.files);
     }
   });
 
-  // メイン処理：KMZ / KML 読み込み
-  async function handleFile(file) {
-    const ext = file.name.split(".").pop().toLowerCase();
-    if (ext !== "kmz" && ext !== "kml") {
-      showStatus("エラー：.kmz または .kml ファイルを選択してください。", true);
+  const extOf = (name) => name.split(".").pop().toLowerCase();
+
+  // メイン処理：KMZ / KML と DXF（複数可、ZIPにまとめたものも可）を読み込む
+  async function handleFiles(fileList) {
+    if (busy) return;
+    const files = Array.from(fileList);
+    const kmzFiles = files.filter((f) => ["kmz", "kml"].includes(extOf(f.name)));
+    const dxfFiles = files.filter((f) => extOf(f.name) === "dxf");
+    const zipFiles = files.filter((f) => extOf(f.name) === "zip");
+    const others = files.filter((f) => !["kmz", "kml", "dxf", "zip"].includes(extOf(f.name)));
+
+    if (kmzFiles.length + dxfFiles.length + zipFiles.length === 0) {
+      showStatus("エラー：.kmz / .kml / .dxf（または .dxf を入れた .zip）を選択してください。", true);
+      updateBadge("形式エラー", "error");
+      return;
+    }
+    if (kmzFiles.length > 1) {
+      showStatus("エラー：KMZ（KML）は1つだけ選んでください。", true);
       updateBadge("形式エラー", "error");
       return;
     }
 
-    showStatus(`「${file.name}」を解析中...`, false);
+    busy = true;
     updateBadge("解析中...", "working");
+    resultSection.classList.add("hidden");
+    lastAnalysis = null;
+    const dxfResults = []; // { fileName, ok, key, label, result?, error?, notices }
 
     try {
-      let kmlText = "";
-      if (ext === "kmz") {
-        if (typeof JSZip === "undefined") {
-          throw new Error("JSZipライブラリが読み込まれていません。ネット接続を確認してください。");
+      // 1) KMZ（橋・樋門・事務所・コース・報告書）
+      let kmz = null;
+      if (kmzFiles.length === 1) {
+        const file = kmzFiles[0];
+        showStatus(`「${file.name}」を解析中...`, false);
+        const ext = extOf(file.name);
+        let kmlText = "";
+        if (ext === "kmz") {
+          if (typeof JSZip === "undefined") {
+            throw new Error("JSZipライブラリが読み込まれていません。ネット接続を確認してください。");
+          }
+          const zip = await JSZip.loadAsync(file);
+          const kmlFile = Object.values(zip.files).find(
+            (f) => !f.dir && f.name.toLowerCase().endsWith(".kml")
+          );
+          if (!kmlFile) {
+            throw new Error("KMZ内にKMLファイルが見つかりませんでした。");
+          }
+          kmlText = await kmlFile.async("string");
+        } else {
+          kmlText = await file.text();
         }
-        const zip = await JSZip.loadAsync(file);
-        const kmlFile = Object.values(zip.files).find(
-          (f) => !f.dir && f.name.toLowerCase().endsWith(".kml")
-        );
-        if (!kmlFile) {
-          throw new Error("KMZ内にKMLファイルが見つかりませんでした。");
-        }
-        kmlText = await kmlFile.async("string");
-      } else {
-        kmlText = await file.text();
+        kmz = parseAndConvertKML(kmlText, file.name);
       }
 
-      parseAndConvertKML(kmlText, file.name);
+      // 2) DXF（ZIPの中のDXFも順に読む。メモリを節約するため1つずつ取り出す）
+      const jobs = dxfFiles.map((f) => ({ name: f.name, getBlob: async () => f }));
+      for (const zf of zipFiles) {
+        if (typeof JSZip === "undefined") throw new Error("JSZipライブラリが読み込まれていません。ネット接続を確認してください。");
+        showStatus(`「${zf.name}」を開いています...`, false);
+        const zip = await JSZip.loadAsync(zf);
+        Object.values(zip.files)
+          .filter((e) => !e.dir && e.name.toLowerCase().endsWith(".dxf"))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .forEach((e) => jobs.push({ name: e.name.split("/").pop(), getBlob: () => e.async("blob") }));
+      }
+      const seenKeys = new Set();
+      for (let i = 0; i < jobs.length; i++) {
+        const job = jobs[i];
+        const cf = window.KawapatoDxfCourse.courseFromFileName(job.name);
+        if (!cf) {
+          dxfResults.push({ fileName: job.name, ok: false, error: "ファイル名からコースと季節がわからないため、読み飛ばした（a_s、b_w のような名前にしてください）", notices: [] });
+          continue;
+        }
+        if (seenKeys.has(cf.key)) {
+          dxfResults.push({ fileName: job.name, ok: false, key: cf.key, label: cf.label, error: `${cf.label}のDXFが複数あるため、2つ目以降は読み飛ばした`, notices: [], duplicate: true });
+          continue;
+        }
+        seenKeys.add(cf.key);
+        const head = `${job.name}（${i + 1}/${jobs.length}）`;
+        showStatus(`${head} を準備中...`, false);
+        const blob = await job.getBlob();
+        const parsed = await window.KawapatoDxf.parse(blob, {
+          keepLayer: window.KawapatoDxfCourse.keepLayer,
+          onProgress: (r) => showStatus(`${head} を読み込み中... ${Math.round(r * 100)}%`, false)
+        });
+        const kmzRes = kmz && kmz.results[cf.key];
+        const kmzFeatures = kmzRes ? kmzRes.features.filter((f) => f.properties.kind === "line") : null;
+        const r = window.KawapatoDxfCourse.buildCourse(parsed, { course: cf.course, season: cf.season, fileName: job.name, kmzFeatures });
+        dxfResults.push(Object.assign({ fileName: job.name }, r.ok
+          ? { ok: true, key: r.key, label: r.label, result: r, notices: r.notices }
+          : { ok: false, key: r.key, label: r.label, error: r.error, notices: r.notices }));
+      }
+
+      // 3) 出力ファイルをまとめる（同じコースは DXF を優先。DXFがエラーなら KMZ）
+      buildOutputs(kmz, dxfResults);
+      renderUI(kmz, dxfResults);
+      if (kmz) renderSummary();
     } catch (err) {
       console.error(err);
       showStatus(`変換エラー：${err.message}`, true);
       updateBadge("変換エラー", "error");
+    } finally {
+      busy = false;
     }
   }
 
@@ -329,87 +402,123 @@ document.addEventListener("DOMContentLoaded", () => {
     const facilityIssues = A.analyzeFacilities(facilityItems);
     facilityIssues.forEach((i) => allIssues.push(i));
     const issues = A.sortIssues(allIssues);
-    lastAnalysis = {
-      sourceName: sourceFilename,
-      results: Object.fromEntries(Object.entries(results).filter(([, v]) => v)),
-      issues: issues
-    };
 
-    // 出力ファイル生成
+    return {
+      sourceName: sourceFilename,
+      bridgesGates,
+      officesList: Array.from(officesMap.values()),
+      unknowns,
+      sortedCourses,
+      results,
+      issues
+    };
+  }
+
+  // 出力ファイルをまとめる
+  // kmz: parseAndConvertKML の戻り値（なければ null）、dxfResults: DXFごとの結果
+  function buildOutputs(kmz, dxfResults) {
     generatedFiles = [];
 
-    // ① bridges_gates.gpx（HTML水位表なし・最軽量）
-    const bgGpxContent = buildGPX(bridgesGates, "bridges_gates");
-    generatedFiles.push({
-      path: "bridges_gates.gpx",
-      filename: "bridges_gates.gpx",
-      content: bgGpxContent,
-      type: "application/gpx+xml",
-      meta: `橋・樋門 ${bridgesGates.length}地点（最軽量）`,
-      category: "gpx"
-    });
-
-    // ② offices.gpx（事務所）
-    const officesList = Array.from(officesMap.values());
-    if (officesList.length > 0) {
-      const officeGpxContent = buildGPX(officesList, "offices");
+    if (kmz) {
+      // ① bridges_gates.gpx（HTML水位表なし・最軽量）
       generatedFiles.push({
-        path: "offices.gpx",
-        filename: "offices.gpx",
-        content: officeGpxContent,
+        path: "bridges_gates.gpx",
+        filename: "bridges_gates.gpx",
+        content: buildGPX(kmz.bridgesGates, "bridges_gates"),
         type: "application/gpx+xml",
-        meta: `拠点・事務所 ${officesList.length}地点（重複統合済み）`,
+        meta: `橋・樋門 ${kmz.bridgesGates.length}地点（最軽量）`,
         category: "gpx"
       });
+
+      // ② offices.gpx（事務所）
+      if (kmz.officesList.length > 0) {
+        generatedFiles.push({
+          path: "offices.gpx",
+          filename: "offices.gpx",
+          content: buildGPX(kmz.officesList, "offices"),
+          type: "application/gpx+xml",
+          meta: `拠点・事務所 ${kmz.officesList.length}地点（重複統合済み）`,
+          category: "gpx"
+        });
+      }
     }
 
-    // ③ コース別 GeoJSON（走る順・走る向き。issues と meta 付き）
-    sortedCourses.forEach((c) => {
-      const r = results[c.key];
-      let geojsonObj;
-      let metaText;
-      if (r) {
-        geojsonObj = {
-          type: "FeatureCollection",
-          name: c.label,
-          meta: r.meta,
-          issues: r.issues.map(serializeIssue),
-          features: r.features
-        };
-        const runCount = r.meta.counts.run_lines + r.meta.counts.green_lines;
-        metaText = `${c.label}（走行線 ${runCount}本・${r.meta.total_km.toFixed(1)}km・仮つなぎ ${r.meta.counts.connectors}か所）`;
-      } else {
-        geojsonObj = {
-          type: "FeatureCollection",
-          name: c.label,
-          features: c.lines
-            .filter((l) => l.coords.length >= 2)
-            .map((l) => ({
-              type: "Feature",
-              properties: { name: l.name, course: c.label, stroke: l.color, "stroke-width": l.width, "stroke-opacity": l.opacity },
-              geometry: { type: "LineString", coordinates: l.coords }
-            }))
-        };
-        metaText = `${c.label}（線分 ${geojsonObj.features.length}本・未解析）`;
+    // ③ コース別 GeoJSON（走る順・走る向き。issues と meta 付き）。同じコースは DXF を優先
+    const courses = new Map(); // filename -> { filename, content, meta }
+    if (kmz) {
+      kmz.sortedCourses.forEach((c) => {
+        const r = kmz.results[c.key];
+        let geojsonObj;
+        let metaText;
+        if (r) {
+          geojsonObj = {
+            type: "FeatureCollection",
+            name: c.label,
+            meta: r.meta,
+            issues: r.issues.map(serializeIssue),
+            features: r.features
+          };
+          const runCount = r.meta.counts.run_lines + r.meta.counts.green_lines;
+          metaText = `${c.label}【KMZ】（走行線 ${runCount}本・${r.meta.total_km.toFixed(1)}km・仮つなぎ ${r.meta.counts.connectors}か所）`;
+        } else {
+          geojsonObj = {
+            type: "FeatureCollection",
+            name: c.label,
+            features: c.lines
+              .filter((l) => l.coords.length >= 2)
+              .map((l) => ({
+                type: "Feature",
+                properties: { name: l.name, course: c.label, stroke: l.color, "stroke-width": l.width, "stroke-opacity": l.opacity },
+                geometry: { type: "LineString", coordinates: l.coords }
+              }))
+          };
+          metaText = `${c.label}【KMZ】（線分 ${geojsonObj.features.length}本・未解析）`;
+        }
+        courses.set(c.filename, { filename: c.filename, content: JSON.stringify(geojsonObj), meta: metaText });
+      });
+    }
+    dxfResults.forEach((d) => {
+      if (!d.ok) {
+        const fn = d.key ? `course_${d.key}.geojson` : null;
+        d.fallback = !!(fn && courses.has(fn) && !d.duplicate);
+        return;
       }
-      generatedFiles.push({
-        path: c.filename,
-        filename: c.filename,
+      const r = d.result;
+      const fn = `course_${r.key}.geojson`;
+      const geojsonObj = {
+        type: "FeatureCollection",
+        name: r.label,
+        meta: r.meta,
+        issues: r.issues.map(serializeIssue),
+        features: r.features
+      };
+      d.replacedKmz = courses.has(fn);
+      courses.set(fn, {
+        filename: fn,
         content: JSON.stringify(geojsonObj),
-        type: "application/geo+json",
-        meta: metaText,
-        category: "geojson"
+        meta: `${r.label}【図面】（線 ${r.features.length}本・${r.meta.total_km.toFixed(1)}km）`
       });
     });
+    Array.from(courses.values())
+      .sort((a, b) => a.filename.localeCompare(b.filename))
+      .forEach((c) => {
+        generatedFiles.push({
+          path: c.filename,
+          filename: c.filename,
+          content: c.content,
+          type: "application/geo+json",
+          meta: c.meta,
+          category: "geojson"
+        });
+      });
 
-    renderUI(
-      sourceFilename,
-      bridgesGates.length,
-      officesList.length,
-      sortedCourses.length,
-      unknowns
-    );
-    renderSummary();
+    lastAnalysis = kmz
+      ? {
+          sourceName: kmz.sourceName,
+          results: Object.fromEntries(Object.entries(kmz.results).filter(([, v]) => v)),
+          issues: kmz.issues
+        }
+      : null;
   }
 
   // 親フォルダ名の配列を取得
@@ -542,12 +651,44 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // 画面描画
-  function renderUI(sourceName, bgCount, officeCount, courseCount, unknowns) {
-    showStatus(
-      `変換完了：「${sourceName}」から 橋・樋門 ${bgCount}件 / 事務所 ${officeCount}件 / コース ${courseCount}本 を抽出しました。`,
-      false
-    );
-    updateBadge("変換完了", "done");
+  function renderUI(kmz, dxfResults) {
+    const courseCount = generatedFiles.filter((f) => f.category === "geojson").length;
+    const dxfOk = dxfResults.filter((d) => d.ok).length;
+    const dxfNg = dxfResults.length - dxfOk;
+    const parts = [];
+    if (kmz) parts.push(`「${kmz.sourceName}」から 橋・樋門 ${kmz.bridgesGates.length}件 / 事務所 ${kmz.officesList.length}件`);
+    if (dxfResults.length) parts.push(`図面 ${dxfOk}件${dxfNg ? `（エラー ${dxfNg}件）` : ""}`);
+    showStatus(`変換完了：${parts.join("、")}。コース ${courseCount}本を出力します。`, false);
+    updateBadge(dxfNg ? "一部エラー" : "変換完了", dxfNg ? "error" : "done");
+    const unknowns = kmz ? kmz.unknowns : [];
+
+    // 図面（DXF）の結果
+    dxfList.innerHTML = "";
+    dxfResults.forEach((d) => {
+      const li = document.createElement("li");
+      li.className = "dxf-item" + (d.ok ? "" : " dxf-error");
+      const head = document.createElement("div");
+      head.className = "dxf-head";
+      if (d.ok) {
+        const m = d.result.meta;
+        const dir = m.direction.method === "arrows" ? "向きは矢印で決定" : (m.direction.method === "kmz" ? "向きはKMZに合わせた" : "向きは未確定");
+        head.textContent = `${d.fileName} → ${d.label}：線 ${d.result.features.length}本・${m.total_km.toFixed(1)}km・計算 ${m.total_hours.toFixed(2)}時間（${dir}）${d.replacedKmz ? "　※KMZのコースの代わりに使用" : ""}`;
+      } else {
+        const after = d.duplicate ? "" : (d.fallback ? "→ このコースはKMZの線を使います" : (d.key ? "→ このコースは出力されません" : ""));
+        head.textContent = `${d.fileName}${d.label ? ` → ${d.label}` : ""}：エラー　${d.error}　${after}`;
+      }
+      li.appendChild(head);
+      (d.notices || []).forEach((n) => {
+        const s = document.createElement("div");
+        s.className = `dxf-note ${n.level}`;
+        s.textContent = `・${n.text}`;
+        li.appendChild(s);
+      });
+      dxfList.appendChild(li);
+    });
+    dxfCard.classList.toggle("hidden", dxfResults.length === 0);
+    reportCard.classList.toggle("hidden", !kmz);
+    zipNote.classList.toggle("hidden", !!kmz);
 
     gpxList.innerHTML = "";
     geojsonList.innerHTML = "";
