@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>kawapato-conv | かわぱとデータ変換ツール</title>
+  <link rel="icon" href="images/favicon.ico">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <img src="images/icon-192.png" alt="kawapato-conv" class="header-icon">
+      <div class="header-title-group">
+        <h1>kawapato-conv</h1>
+        <span id="app-version" class="version-text">β0.3 (12/1)</span>
+      </div>
+    </div>
+    <div id="status-badge" class="status-badge ready">待機中</div>
+  </header>
+
+  <main class="container">
+    <section class="card upload-card">
+      <div id="drop-zone" class="drop-zone">
+        <div class="drop-icon">📂</div>
+        <p class="drop-title">ここに <strong>.kmz</strong> または <strong>.kml</strong> をドロップ</p>
+        <p class="drop-sub">またはタップしてファイルを選択</p>
+        <input type="file" id="file-input" accept=".kmz,.kml" hidden>
+      </div>
+      <div id="status-bar" class="status-bar hidden"></div>
+    </section>
+
+    <section id="result-section" class="result-section hidden">
+      <div class="card zip-card">
+        <h2>📦 まとめて保存（PC・かわぱと更新用）</h2>
+        <p class="card-desc"><code>kawapato_courses</code> フォルダ1つに、コース図形（GeoJSON）と地点データ（GPX）をまとめたZIPです。（※<code>notes.gpx</code> は含まれません）</p>
+        <button id="btn-download-zip" class="btn btn-primary">
+          kawapato_data.zip を一括ダウンロード
+        </button>
+      </div>
+
+      <div class="card">
+        <h2>📋 変換結果と報告書</h2>
+        <p class="card-desc">線のつなぎ直しと確認事項の集計です。報告書（Excel）には、要確認の一覧と公式の距離との比較が入っています。</p>
+        <ul id="summary-list" class="unknown-list"></ul>
+        <button id="btn-download-report" class="btn btn-primary" style="margin-top:12px">
+          報告書（Excel）をダウンロード
+        </button>
+      </div>
+
+      <div class="card">
+        <h2>📱 個別ファイル保存（スマホ・ジオグラフィカ用）</h2>
+        <p class="card-desc">必要なファイルだけをタップして直接保存できます。</p>
+        
+        <h3 class="group-title">📍 地点データ（GPX）</h3>
+        <ul id="gpx-list" class="file-list"></ul>
+
+        <h3 class="group-title">🛣️ コース図形（GeoJSON）</h3>
+        <ul id="geojson-list" class="file-list"></ul>
+      </div>
+
+      <div id="warning-card" class="card notice-card hidden">
+        <h3>📝 特記事項</h3>
+        <p class="notice-sub">未分類の地点データ</p>
+        <p class="card-desc">コース線・橋・樋門・事務所のいずれにも該当しなかった地点を削除しました</p>
+        <ul id="unknown-list" class="unknown-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>処理はすべて端末のブラウザ内で完結します（外部送信なし）</p>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="analyze.js"></script>
+  <script src="report.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

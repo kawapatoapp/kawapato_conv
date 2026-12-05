@@ -1,0 +1,16 @@
+# コースの元データ・変換結果は社外秘。リポジトリ(公開)には絶対に入れない
+*.dwg
+*.dxf
+*.kmz
+*.kml
+*.zip
+*.geojson
+*.gpx
+*.xlsx
+*.xls
+*.pdf
+
+# OS・エディタのゴミ
+.DS_Store
+Thumbs.db
+desktop.ini
