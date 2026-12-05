@@ -1,4 +1,4 @@
-/* kawapato-conv 設定（基準色・公式値・しきい値）
+/* kawapato_conv 設定（基準色・公式値・しきい値）
  * 判定ルールや公式の数字を変えるときは、このファイルだけを直します。 */
 (function (g) {
   "use strict";

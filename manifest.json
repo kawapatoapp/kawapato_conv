@@ -1,6 +1,6 @@
 {
-  "name": "kawapato-conv",
-  "short_name": "kawapato-conv",
+  "name": "kawapato_conv",
+  "short_name": "kawapato_conv",
   "description": "かわぱとデータ変換ツール",
   "start_url": "./index.html",
   "display": "standalone",

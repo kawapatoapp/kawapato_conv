@@ -1,4 +1,4 @@
-/* kawapato-conv 解析部（画面にも Excel にも依存しない）
+/* kawapato_conv 解析部（画面にも Excel にも依存しない）
  * 入力：KMLから取り出した線のリスト → 出力：走る順に並べた GeoJSON、issues、meta */
 (function (g) {
   "use strict";
@@ -514,7 +514,7 @@
     }
     const greenLines = greens.length;
     const meta = {
-      tool: "kawapato-conv",
+      tool: "kawapato_conv",
       course,
       season,
       label,

@@ -1,6 +1,6 @@
 const APP_INFO = {
-  name: "kawapato-conv",
-  version: "β0.6 (12/5)"
+  name: "kawapato_conv",
+  version: "β0.7 (12/5)"
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -620,7 +620,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function buildGPX(waypoints, creatorName) {
     const lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      `<gpx version="1.1" creator="kawapato-conv (${creatorName})" xmlns="http://www.topografix.com/GPX/1/1">`
+      `<gpx version="1.1" creator="kawapato_conv (${creatorName})" xmlns="http://www.topografix.com/GPX/1/1">`
     ];
     waypoints.forEach((wp) => {
       lines.push(`  <wpt lat="${wp.lat}" lon="${wp.lon}">`);

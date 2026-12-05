@@ -1,4 +1,4 @@
-/* kawapato-conv 報告書（Excel）
+/* kawapato_conv 報告書（Excel）
  * analyze.js の結果（results）と issues から、ExcelJS でブックを組み立てる。 */
 (function (g) {
   "use strict";
@@ -79,7 +79,7 @@
   function buildWorkbook(ExcelJS, results, issues, opt) {
     opt = opt || {};
     const wb = new ExcelJS.Workbook();
-    wb.creator = "kawapato-conv";
+    wb.creator = "kawapato_conv";
     wb.created = new Date();
 
     const keys = [];
@@ -174,7 +174,7 @@
     wsDst.views = [{ state: "frozen", xSplit: 2, ySplit: 3 }];
 
     // ===== サマリ =====
-    wsSum.getCell("A1").value = "kawapato-conv 変換報告";
+    wsSum.getCell("A1").value = "kawapato_conv 変換報告";
     wsSum.getCell("A1").font = f({ bold: true, size: 14 });
     wsSum.getCell("A2").value = `元データ：${opt.sourceName || ""}　作成日：${opt.dateText || ""}`;
     wsSum.getCell("A2").font = f({ color: { argb: "FF595959" } });

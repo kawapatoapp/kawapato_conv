@@ -1,4 +1,4 @@
-/* kawapato-conv 図面（DXF）からコースを組み立てる部分（画面に依存しない）
+/* kawapato_conv 図面（DXF）からコースを組み立てる部分（画面に依存しない）
  * 入力：dxf.js で取り出した図形 → 出力：走る順に並べた GeoJSON の features、meta、お知らせ */
 (function (g) {
   "use strict";
@@ -439,7 +439,7 @@
     for (let c = 1; c <= 5; c++) { const h = kmByClass[c] / speedOf(c, course, season); hoursByClass[c] = h; totalHours += h; }
     const green = ordered.filter((o) => o.l.cls === 5).length;
     const meta = {
-      tool: "kawapato-conv",
+      tool: "kawapato_conv",
       source: "dxf",
       source_file: input.fileName || "",
       course, season, label,
