@@ -1,6 +1,6 @@
 const APP_INFO = {
   name: "kawapato_conv",
-  version: "β0.7 (12/5)"
+  version: "β0.8 (12/5)"
 };
 
 document.addEventListener("DOMContentLoaded", () => {
